@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AeroCode – Cadastro de Etapas</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <img src="/" alt="">
+        <div class="brand-name">AERO<span style="color:var(--accent2)">CODE</span></div>
+        <div class="brand-sub">AVIAÇÃO E TECNOLOGIA AVANÇADA</div>
+      </div>
+      <a href="/dashboard" class="nav-btn">AERONAVE</a>
+      <a href="/pecas" class="nav-btn">PEÇAS</a>
+      <a href="/etapas" class="nav-btn active">ETAPA</a>
+      <a href="/testes" class="nav-btn">TESTES</a>
+      <div class="sidebar-user">
+        <div class="dot"></div>
+        <span class="sidebar-user-nome">USUÁRIO</span>
+      </div>
+      <button onclick="logout()" class="nav-btn" style="margin-top:auto;">SAIR</button>
+    </aside>
+
+    <div class="main-content">
+      <div class="page-header">
+        <h1>CADASTRO DE ETAPAS</h1>
+        <p>Cadastre e gerencie as etapas da produção</p>
+      </div>
+      <div class="page-body">
+        <div class="form-card">
+          <h2>CADASTRO DE ETAPAS</h2>
+
+          <div class="form-group">
+            <label>AERONAVE</label>
+            <div class="select-wrapper">
+              <select id="aeronaveId"></select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>NOME DA ETAPA</label>
+            <input type="text" id="nomeEtapa" placeholder="">
+          </div>
+
+          <div class="form-group">
+            <label>PRAZO (dias)</label>
+            <input type="number" id="prazo" placeholder="7" value="7">
+          </div>
+
+          <button class="btn-primary" id="btnCadastrar" onclick="cadastrarEtapa()">CADASTRAR</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/js/shared.js"></script>
+  <script>
+    requireAuth();
+    renderUsuario();
+
+    const usuario = getUsuario();
+    const nivel = usuario?.nivelPermissao;
+
+    // OP não pode cadastrar
+    if (nivel === 'OPERADOR') {
+      document.getElementById('btnCadastrar').style.display = 'none';
+      document.getElementById('btnCadastrar').insertAdjacentHTML(
+        'afterend',
+        '<p style="color:#c0392b;font-size:0.85rem;margin-top:12px;">⚠️ Operadores não têm permissão para cadastrar etapas.</p>'
+      );
+    }
+
+    async function loadAeronaves() {
+      const res = await apiFetch('/api/aeronaves');
+      if (!res) return;
+      const aeronaves = await res.json();
+      const sel = document.getElementById('aeronaveId');
+      sel.innerHTML = '<option value="">Selecione...</option>';
+      aeronaves.forEach(a => {
+        const opt = document.createElement('option');
+        opt.value = a.id;
+        opt.textContent = `${a.codigo} — ${a.modelo}`;
+        sel.appendChild(opt);
+      });
+    }
+
+    async function cadastrarEtapa() {
+      if (nivel === 'OPERADOR') {
+        showToast('Sem permissão para cadastrar.');
+        return;
+      }
+
+      const aeronaveId = document.getElementById('aeronaveId').value;
+      const nome = document.getElementById('nomeEtapa').value.trim();
+      const prazo = document.getElementById('prazo').value;
+
+      if (!aeronaveId || !nome) {
+        showToast('Preencha todos os campos obrigatórios.');
+        return;
+      }
+
+      const res = await apiFetch('/api/etapas', {
+        method: 'POST',
+        body: JSON.stringify({ nome, prazo, aeronaveId })
+      });
+
+      if (res && res.ok) {
+        showToast('Etapa cadastrada com sucesso!');
+        document.getElementById('nomeEtapa').value = '';
+        document.getElementById('prazo').value = '7';
+      } else {
+        showToast('Erro ao cadastrar etapa.');
+      }
+    }
+
+    loadAeronaves();
+  </script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AeroCode – Dashboard</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <img src="" alt="">
+        <div class="brand-name">AERO<span style="color:var(--accent2)">CODE</span></div>
+        <div class="brand-sub">AVIAÇÃO E TECNOLOGIA AVANÇADA</div>
+      </div>
+      <a href="/dashboard" class="nav-btn active">AERONAVE</a>
+      <a href="/pecas" class="nav-btn">PEÇAS</a>
+      <a href="/etapas" class="nav-btn">ETAPA</a>
+      <a href="/testes" class="nav-btn">TESTES</a>
+      <div class="sidebar-user">
+        <div class="dot"></div>
+        <span class="sidebar-user-nome">USUÁRIO</span>
+      </div>
+      <button onclick="logout()" class="nav-btn" style="margin-top:auto;">SAIR</button>
+    </aside>
+
+    <div class="main-content">
+      <div class="page-header">
+        <h1>SISTEMA DE GERENCIAMENTO E CONTROLE DE PRODUÇÃO DE AERONAVES</h1>
+      </div>
+      <div class="page-body">
+        <div class="search-bar">
+          <input type="text" id="searchInput" placeholder="PESQUISAR AERONAVE" oninput="filterCards()">
+        </div>
+        <div class="cards-grid" id="cardsGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal()">×</button>
+      <h2 id="modalTitle">–</h2>
+      <div class="modal-label">MODELO:</div>
+      <div class="modal-value" id="modalModelo">–</div>
+      <div class="modal-value" id="modalTipo">–</div>
+      <div class="modal-value" id="modalCapacidade">–</div>
+      <div class="modal-value" id="modalAlcance">–</div>
+      <div class="modal-actions">
+        <button id="btnRelatorio" onclick="gerarRelatorio()">GERAR RELATÓRIO</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/js/shared.js"></script>
+  <script>
+    requireAuth();
+    renderUsuario();
+
+    const usuario = getUsuario();
+    const nivel = usuario?.nivelPermissao;
+
+    let aeronaves = [];
+    let aeronaveSelecionada = null;
+
+    async function loadAeronaves(q = '') {
+      const url = q ? `/api/aeronaves?q=${encodeURIComponent(q)}` : '/api/aeronaves';
+      const res = await apiFetch(url);
+      if (!res) return;
+      aeronaves = await res.json();
+      renderCards(aeronaves);
+    }
+
+    function renderCards(list) {
+      const grid = document.getElementById('cardsGrid');
+      grid.innerHTML = '';
+      const slots = Math.max(list.length, 3);
+      for (let i = 0; i < slots; i++) {
+        const a = list[i];
+        const card = document.createElement('div');
+        card.className = 'aeronave-card';
+        if (a) {
+          card.innerHTML = `
+            <h3>${a.codigo}</h3>
+            <div class="info-row">MODELO: <span>${a.modelo}</span></div>
+            <div class="info-row">TIPO: <span>${a.tipo}</span></div>
+            <div class="info-row">CAPACIDADE: <span>${a.capacidade} pax</span></div>
+            <div class="info-row">ALCANCE: <span>${a.alcance} km</span></div>
+          `;
+          card.onclick = () => openModal(a);
+        }
+        grid.appendChild(card);
+      }
+    }
+
+    function filterCards() {
+      const q = document.getElementById('searchInput').value;
+      loadAeronaves(q);
+    }
+
+    function openModal(aeronave) {
+      aeronaveSelecionada = aeronave;
+      document.getElementById('modalTitle').textContent = aeronave.modelo;
+      document.getElementById('modalModelo').textContent = `MODELO: ${aeronave.modelo}`;
+      document.getElementById('modalTipo').textContent = `TIPO: ${aeronave.tipo}`;
+      document.getElementById('modalCapacidade').textContent = `CAPACIDADE: ${aeronave.capacidade} pax`;
+      document.getElementById('modalAlcance').textContent = `ALCANCE: ${aeronave.alcance} km`;
+
+      // OP não vê botão de relatório
+      document.getElementById('btnRelatorio').style.display =
+        nivel === 'OPERADOR' ? 'none' : 'inline-block';
+
+      document.getElementById('modalOverlay').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('modalOverlay').classList.remove('open');
+    }
+
+    function closeModalOutside(e) {
+      if (e.target === document.getElementById('modalOverlay')) closeModal();
+    }
+
+    async function gerarRelatorio() {
+      if (!aeronaveSelecionada) return;
+      const res = await apiFetch(`/api/aeronaves/${aeronaveSelecionada.id}/relatorio`);
+      if (!res) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `relatorio_${aeronaveSelecionada.codigo}.txt`;
+      a.click();
+      showToast('Relatório gerado!');
+      closeModal();
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    loadAeronaves();
+  </script>
+</body>
+</html>
+
+<!--jl.souza-->
